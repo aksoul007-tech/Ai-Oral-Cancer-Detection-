@@ -3,11 +3,13 @@
 from io import BytesIO
 import logging
 import os
+import time
 from typing import Any
 
 from dotenv import load_dotenv
-from flask import Flask, jsonify, request
+from flask import Flask, Response, jsonify, request
 from flask_cors import CORS
+from monitoring import create_metrics_collector
 from PIL import Image, UnidentifiedImageError
 import requests
 
@@ -112,18 +114,22 @@ def create_app() -> Flask:
     """Create and configure the Flask application."""
     app = Flask(__name__)
     app.config["MAX_CONTENT_LENGTH"] = _get_max_image_bytes()
+    metrics = create_metrics_collector()
+    app.extensions["metrics"] = metrics
 
     CORS(
         app,
         resources={
             r"/predict": {"origins": _parse_cors_origins()},
             r"/health": {"origins": _parse_cors_origins()},
+            r"/metrics": {"origins": _parse_cors_origins()},
         },
     )
 
     @app.get("/health")
     def health():
         """Return service health and non-secret model configuration status."""
+        metrics.record_health()
         api_key = os.getenv("ROBOFLOW_API_KEY", "").strip()
         model_id = os.getenv("ROBOFLOW_MODEL_ID", "").strip()
         configured = bool(api_key and model_id)
@@ -140,33 +146,54 @@ def create_app() -> Flask:
             200,
         )
 
+    @app.get("/metrics")
+    def get_metrics():
+        """Return operational API metrics and anonymized prediction distribution."""
+        model_id = os.getenv("ROBOFLOW_MODEL_ID", "").strip()
+        model_version = _extract_model_version(model_id) if model_id else "unconfigured"
+        return jsonify(metrics.snapshot(model_id=model_id, model_version=model_version)), 200
+
+    @app.get("/metrics/prometheus")
+    def get_metrics_prometheus():
+        """Return operational API metrics in Prometheus plain-text format."""
+        model_id = os.getenv("ROBOFLOW_MODEL_ID", "").strip()
+        model_version = _extract_model_version(model_id) if model_id else "unconfigured"
+        body = metrics.to_prometheus(model_id=model_id, model_version=model_version)
+        return Response(body, status=200, mimetype="text/plain; version=0.0.4; charset=utf-8")
+
     @app.post("/predict")
     def predict():
         """Accept an uploaded oral image ('file') and return classification label & confidence."""
+        started = time.perf_counter()
+        model_id = os.getenv("ROBOFLOW_MODEL_ID", "").strip()
+        model_version = _extract_model_version(model_id) if model_id else "unconfigured"
+
+        def _error(message: str, status_code: int):
+            elapsed_ms = (time.perf_counter() - started) * 1000.0
+            metrics.record_prediction(
+                status_code=status_code,
+                latency_ms=elapsed_ms,
+                model_version=model_version,
+            )
+            return jsonify({"error": message}), status_code
+
         if "file" not in request.files:
-            return jsonify({"error": "No 'file' field provided in form data."}), 400
+            return _error("No 'file' field provided in form data.", 400)
 
         uploaded = request.files["file"]
         if not uploaded or not uploaded.filename:
-            return jsonify({"error": "No image file selected."}), 400
+            return _error("No image file selected.", 400)
 
         image_bytes = uploaded.read()
         is_valid, err_msg = _validate_image_bytes(image_bytes)
         if not is_valid:
-            return jsonify({"error": err_msg}), 400
+            return _error(err_msg, 400)
 
         api_key = os.getenv("ROBOFLOW_API_KEY", "").strip()
-        model_id = os.getenv("ROBOFLOW_MODEL_ID", "").strip()
         if not api_key or not model_id:
-            return (
-                jsonify(
-                    {
-                        "error": (
-                            "Model inference is not configured. "
-                            "Set ROBOFLOW_API_KEY and ROBOFLOW_MODEL_ID environment variables."
-                        )
-                    }
-                ),
+            return _error(
+                "Model inference is not configured. "
+                "Set ROBOFLOW_API_KEY and ROBOFLOW_MODEL_ID environment variables.",
                 503,
             )
 
@@ -191,23 +218,31 @@ def create_app() -> Flask:
             payload = response.json()
         except requests.Timeout:
             logger.warning("Roboflow inference timed out for model_id=%s", model_id)
-            return jsonify({"error": "Upstream inference service timed out."}), 504
+            return _error("Upstream inference service timed out.", 504)
         except requests.RequestException as exc:
             # Never log or return request URL/params containing api_key
             status_code = getattr(exc.response, "status_code", None)
             logger.error("Roboflow inference request failed (status=%s)", status_code)
-            return jsonify({"error": "Upstream inference service failed."}), 502
+            return _error("Upstream inference service failed.", 502)
         except ValueError:
             logger.error("Roboflow returned non-JSON response")
-            return jsonify({"error": "Invalid response from inference service."}), 502
+            return _error("Invalid response from inference service.", 502)
 
         label, confidence = parse_roboflow_response(payload)
+        elapsed_ms = (time.perf_counter() - started) * 1000.0
+        metrics.record_prediction(
+            status_code=200,
+            latency_ms=elapsed_ms,
+            model_version=model_version,
+            label=label,
+            confidence=confidence,
+        )
         return (
             jsonify(
                 {
                     "label": label,
                     "confidence": confidence,
-                    "model_version": _extract_model_version(model_id),
+                    "model_version": model_version,
                 }
             ),
             200,

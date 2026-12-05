@@ -1,0 +1,9 @@
+{
+  "description": "Example DataOps class configuration. Replace expected_classes to match your exact Roboflow project classes before validating.",
+  "expected_classes": [
+    "Cancer",
+    "Leukoplakia",
+    "Non-Cancer"
+  ],
+  "fail_on_within_split_duplicates": false
+}

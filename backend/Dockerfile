@@ -11,7 +11,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 # Copy backend source
-COPY app.py .
+COPY app.py monitoring.py .
 
 # Run as non-root user
 RUN useradd --create-home --shell /bin/sh appuser && chown -R appuser:appuser /app

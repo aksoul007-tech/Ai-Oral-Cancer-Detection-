@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0",
+  "note": "Template registry. Populate model_id, version, dataset_fingerprint_sha256, and actual Roboflow evaluation metrics after evaluating on labeled validation/test data.",
+  "models": [
+    {
+      "model_id": "your-roboflow-project-slug/1",
+      "version": "1",
+      "serving_platform": "Roboflow Hosted Inference API",
+      "classes": ["Cancer", "Leukoplakia", "Non-Cancer"],
+      "dataset_version": "v1",
+      "dataset_fingerprint_sha256": "",
+      "stage": "production",
+      "registered_at_utc": "",
+      "evaluation_metrics": {
+        "status": "pending_actual_evaluation"
+      },
+      "notes": "Baseline Roboflow Hosted classification model."
+    }
+  ],
+  "deployments": [
+    {
+      "deployment_id": "dep-0001",
+      "model_id": "your-roboflow-project-slug/1",
+      "model_version": "1",
+      "environment": "render-production",
+      "deployed_by": "manual-initial-deploy",
+      "deployed_at_utc": "",
+      "notes": "Deployed via Render using ROBOFLOW_MODEL_ID env var."
+    }
+  ]
+}
