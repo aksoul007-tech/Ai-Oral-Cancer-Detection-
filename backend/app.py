@@ -121,11 +121,31 @@ def create_app() -> Flask:
     CORS(
         app,
         resources={
+            r"/": {"origins": _parse_cors_origins()},
             r"/predict": {"origins": _parse_cors_origins()},
             r"/health": {"origins": _parse_cors_origins()},
             r"/metrics": {"origins": _parse_cors_origins()},
         },
     )
+
+    @app.get("/")
+    def index():
+        """Return service metadata and available API endpoints."""
+        return (
+            jsonify(
+                {
+                    "service": "oral-cancer-ai-backend",
+                    "status": "ok",
+                    "endpoints": {
+                        "health": "/health",
+                        "predict": "/predict",
+                        "metrics": "/metrics",
+                        "metrics_prometheus": "/metrics/prometheus",
+                    },
+                }
+            ),
+            200,
+        )
 
     @app.get("/health")
     def health():

@@ -70,6 +70,18 @@ def test_frontend_contract_medical_safety_and_no_exposed_keys():
     assert not re.search(r"api_key\s*=", combined, re.IGNORECASE)
 
 
+def test_root_index_lists_endpoints(client):
+    """GET / returns service metadata and lists available endpoints."""
+    resp = client.get("/")
+    assert resp.status_code == 200
+    data = resp.get_json()
+    assert data["service"] == "oral-cancer-ai-backend"
+    assert data["status"] == "ok"
+    assert data["endpoints"]["health"] == "/health"
+    assert data["endpoints"]["predict"] == "/predict"
+    assert data["endpoints"]["metrics"] == "/metrics"
+
+
 def test_backend_security_headers(client):
     """Verify baseline security and no-store cache headers are applied."""
     health_resp = client.get("/health")
