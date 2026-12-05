@@ -1,0 +1,62 @@
+# Environment variables and secrets (never commit real API keys)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.installed.cfg
+*.egg
+dist/
+build/
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Testing and linting caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+coverage.xml
+
+# DataOps - raw/local datasets & temporary archives (keep metadata/manifests tracked)
+data/raw/
+data/interim/
+data/processed/
+datasets/
+*.zip
+*.tar
+*.tar.gz
+
+# MLOps - large model artifacts, experiment runs, and runtime logs
+*.h5
+*.hdf5
+*.keras
+*.pt
+*.pth
+*.onnx
+*.pkl
+*.joblib
+mlruns/
+logs/
+*.log
+
+# OS and IDE files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo
