@@ -35,23 +35,50 @@ def client(monkeypatch: pytest.MonkeyPatch):
     return flask_app.test_client()
 
 
-def test_frontend_contract_and_no_exposed_keys():
-    """Verify frontend upload elements, FormData 'file' field, and no secret keys in JS/HTML."""
+def test_frontend_contract_medical_safety_and_no_exposed_keys():
+    """Verify frontend upload contract, live API URL, medical safety rules, and no secret keys."""
     html = (REPO_ROOT / "index.html").read_text(encoding="utf-8")
     js = (REPO_ROOT / "script.js").read_text(encoding="utf-8")
 
-    for element_id in ("imageInput", "checkBtn", "preview", "result", "suggestions"):
+    for element_id in ("imageInput", "checkBtn", "preview", "result", "suggestions", "statusMessage"):
         assert f'id="{element_id}"' in html
 
+    # Preserve existing live Render endpoint
+    assert 'https://oral-cancer-ai-0g8i.onrender.com/predict' in js
     assert 'formData.append("file", file)' in js
-    assert "/predict" in js
     assert "data.label" in js
     assert "data.confidence" in js
+    assert "res.ok" in js
+
+    # Medical safety & Leukoplakia requirements
+    assert "medicalDisclaimer" in html
+    assert "research and educational awareness" in html.lower()
+    assert "not a medical diagnosis" in html.lower()
+    assert "Potentially Malignant Disorder Detected (Leukoplakia)" in js
+    assert "risk-moderate" in js
+    assert "Low Risk" not in js
+    assert "not the probability that a patient has or does not have cancer" in js
+    assert "does not prove that cancer is absent" in js
+
+    # XSS safety: avoid innerHTML template interpolation for API data
+    assert "innerHTML" not in js
+    assert "textContent" in js
 
     # Ensure no Roboflow private API keys appear in client-side code
     combined = html + "\n" + js
     assert "ROBOFLOW_API_KEY" not in combined
     assert not re.search(r"api_key\s*=", combined, re.IGNORECASE)
+
+
+def test_backend_security_headers(client):
+    """Verify baseline security and no-store cache headers are applied."""
+    health_resp = client.get("/health")
+    assert health_resp.headers.get("X-Content-Type-Options") == "nosniff"
+    assert health_resp.headers.get("X-Frame-Options") == "DENY"
+
+    predict_resp = client.post("/predict")
+    assert predict_resp.headers.get("Cache-Control") == "no-store"
+    assert predict_resp.headers.get("X-Content-Type-Options") == "nosniff"
 
 
 def test_health_unconfigured(client):

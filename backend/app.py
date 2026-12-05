@@ -12,6 +12,7 @@ from flask_cors import CORS
 from monitoring import create_metrics_collector
 from PIL import Image, UnidentifiedImageError
 import requests
+from werkzeug.utils import secure_filename
 
 load_dotenv()
 
@@ -201,13 +202,15 @@ def create_app() -> Flask:
         endpoint = f"{base_url}/{model_id.lstrip('/')}"
         timeout_sec = float(os.getenv("ROBOFLOW_TIMEOUT_SECONDS", "15"))
 
+        safe_filename = secure_filename(uploaded.filename) or "upload.jpg"
+
         try:
             response = requests.post(
                 endpoint,
                 params={"api_key": api_key},
                 files={
                     "file": (
-                        uploaded.filename,
+                        safe_filename,
                         image_bytes,
                         uploaded.mimetype or "application/octet-stream",
                     )
@@ -247,6 +250,16 @@ def create_app() -> Flask:
             ),
             200,
         )
+
+    @app.after_request
+    def apply_security_headers(response):
+        """Attach baseline security headers and prevent caching of inference/metrics responses."""
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        if request.path in {"/predict", "/metrics", "/metrics/prometheus"}:
+            response.headers["Cache-Control"] = "no-store"
+        return response
 
     @app.errorhandler(413)
     def payload_too_large(_error):

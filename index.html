@@ -396,10 +396,13 @@
         <div class="upload-box">
 
             <h4>Select Image</h4>
+            <p class="upload-hint">Accepted formats: JPG, PNG, WEBP, BMP (max 10 MB)</p>
 
-            <input type="file" id="imageInput" accept="image/*">
+            <input type="file" id="imageInput" accept="image/jpeg,image/png,image/webp,image/bmp">
 
         </div>
+
+        <div id="statusMessage" class="status-message" role="alert" aria-live="polite"></div>
 
         <button class="btn" id="checkBtn" disabled>
             Analyze Image
@@ -410,6 +413,14 @@
         <div id="result"></div>
 
         <div id="suggestions"></div>
+
+        <div class="disclaimer-box" id="medicalDisclaimer">
+            <strong>Medical &amp; Research Disclaimer:</strong> This AI tool is strictly for
+            <strong>research and educational awareness</strong>—it is <strong>not a medical diagnosis</strong>.
+            Model confidence scores do not represent the probability that a patient has cancer, and a benign or
+            non-cancer output never proves cancer is absent. Always consult a dentist, ENT specialist, or qualified
+            clinician for any suspicious oral lesion or symptoms lasting more than 14 days.
+        </div>
 
     </div>
 
@@ -422,8 +433,8 @@
     <h3>Oral Cancer Awareness & AI Detection</h3>
 
     <p>
-        Disclaimer: This website is for educational and awareness purposes only.
-        It does not replace professional medical diagnosis.
+        Disclaimer: This platform is for research and educational awareness purposes only and does not
+        provide medical diagnosis. Always seek professional clinical evaluation for any suspicious oral findings.
     </p>
 
     <div class="footer-bottom">
